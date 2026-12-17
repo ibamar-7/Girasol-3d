@@ -1,257 +1,350 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const container = document.getElementById('scene-container');
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const rng = mulberry32(20261216);
+
+const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x7ec0ee);
-scene.fog = new THREE.FogExp2(0x9bd0f2, 0.012);
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 160);
-camera.position.set(0, 3.1, 7.6);
+const skyColor = new THREE.Color(0x7ec0ee);
+const fogColor = new THREE.Color(0x9bd0f2);
+scene.background = skyColor;
+scene.fog = new THREE.FogExp2(0x9bd0f2, 0.013);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const camera = new THREE.PerspectiveCamera(
+  45,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  180
+);
+const defaultCamPos = new THREE.Vector3(0, 3.1, 7.6);
+const defaultTarget = new THREE.Vector3(0, 1.9, 0);
+camera.position.copy(defaultCamPos);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1.9, 0);
+controls.target.copy(defaultTarget);
 controls.enableDamping = true;
-controls.maxPolarAngle = Math.PI * 0.5;
+controls.dampingFactor = 0.06;
+controls.enablePan = true;
+controls.panSpeed = 0.85;
+controls.rotateSpeed = 0.8;
+controls.zoomSpeed = 1.0;
+controls.minDistance = 1.8;
+controls.maxDistance = 26;
+controls.maxPolarAngle = Math.PI * 0.51;
 controls.update();
 
-// Luces
-const hemiLight = new THREE.HemisphereLight(0xd8f0ff, 0x365c22, 1.15);
+const hemiLight = new THREE.HemisphereLight(0xc8e8ff, 0x3b5e28, 1.15);
+hemiLight.position.set(0, 20, 0);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff6d6, 2.3);
-sunLight.position.set(10, 16, 10);
+const sunLight = new THREE.DirectionalLight(0xfff7dc, 2.5);
+sunLight.position.set(11, 16, 10);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 42;
+const d = 8;
+sunLight.shadow.camera.left = -d;
+sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d;
+sunLight.shadow.camera.bottom = -d;
+sunLight.shadow.bias = -0.0004;
 scene.add(sunLight);
 
-// Suelo y pasto
-function getGroundY(x, z) {
-  return Math.sin(x * 0.09) * Math.cos(z * 0.09) * 0.35;
+// Nubes
+const skyGroup = new THREE.Group();
+scene.add(skyGroup);
+
+const clouds = [];
+const puffGeo = new THREE.SphereGeometry(1.4, 24, 20);
+const cloudMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.96,
+  metalness: 0.0,
+  transparent: true,
+  opacity: 0.92,
+});
+
+for (let i = 0; i < 14; i++) {
+  const cloud = new THREE.Group();
+  const puffs = 7 + Math.floor(rng() * 5);
+
+  for (let j = 0; j < puffs; j++) {
+    const puff = new THREE.Mesh(puffGeo, cloudMat);
+    const spreadX = (j / puffs - 0.5) * 6.5;
+    puff.position.set(
+      spreadX + (rng() - 0.5) * 1.1,
+      (rng() - 0.35) * 0.9,
+      (rng() - 0.5) * 2.2
+    );
+    const baseScale = 0.95 + rng() * 1.15;
+    puff.scale.set(baseScale * 1.45, baseScale * 0.85, baseScale * 1.2);
+    cloud.add(puff);
+  }
+
+  const angle = (i / 14) * Math.PI * 2 + rng() * 0.25;
+  const radius = 36 + rng() * 18;
+  cloud.position.set(
+    Math.cos(angle) * radius,
+    14.5 + rng() * 6.5,
+    Math.sin(angle) * radius
+  );
+  cloud.lookAt(0, cloud.position.y, 0);
+  cloud.userData = { speed: 0.18 + rng() * 0.25, radius, angle };
+  skyGroup.add(cloud);
+  clouds.push(cloud);
 }
 
-const groundGeo = new THREE.PlaneGeometry(70, 70, 60, 60);
-const gPos = groundGeo.attributes.position;
-for (let i = 0; i < gPos.count; i++) {
-  const x = gPos.getX(i);
-  const y = gPos.getY(i);
-  gPos.setZ(i, getGroundY(x, -y));
+// Prado y pasto
+const groundGeo = new THREE.PlaneGeometry(70, 70, 72, 72);
+const posAttr = groundGeo.attributes.position;
+function getTerrainHeight(x, z) {
+  return Math.sin(x * 0.09) * Math.cos(z * 0.09) * 0.4 + Math.sin(x * 0.025) * 0.65;
+}
+for (let i = 0; i < posAttr.count; i++) {
+  const x = posAttr.getX(i);
+  const y = posAttr.getY(i);
+  posAttr.setZ(i, getTerrainHeight(x, -y));
 }
 groundGeo.computeVertexNormals();
 
-const groundMat = new THREE.MeshStandardMaterial({ color: 0x336922, roughness: 0.9 });
+const groundMat = new THREE.MeshStandardMaterial({
+  color: 0x336922,
+  roughness: 0.92,
+  metalness: 0.03,
+});
 const ground = new THREE.Mesh(groundGeo, groundMat);
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const grassCount = 6000;
-const bladeGeo = new THREE.ConeGeometry(0.016, 0.34, 3);
-bladeGeo.translate(0, 0.17, 0);
-const bladeMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-const grass = new THREE.InstancedMesh(bladeGeo, bladeMat, grassCount);
-grass.receiveShadow = true;
+const grassCount = 9500;
+const grassBladeGeo = new THREE.ConeGeometry(0.015, 0.34, 3);
+grassBladeGeo.translate(0, 0.17, 0);
+const grassMat = new THREE.MeshStandardMaterial({
+  roughness: 0.78,
+  metalness: 0.01,
+});
+const grassInst = new THREE.InstancedMesh(grassBladeGeo, grassMat, grassCount);
+grassInst.receiveShadow = true;
 
 const dummy = new THREE.Object3D();
-const color = new THREE.Color();
+const c = new THREE.Color();
 
 for (let i = 0; i < grassCount; i++) {
-  const r = 0.6 + Math.random() * 16;
-  const a = Math.random() * Math.PI * 2;
-  const x = Math.cos(a) * r;
-  const z = Math.sin(a) * r;
-  const y = getGroundY(x, z);
+  const r = 0.65 + Math.pow(rng(), 0.75) * 16.5;
+  const theta = rng() * Math.PI * 2;
+  const gx = Math.cos(theta) * r;
+  const gz = Math.sin(theta) * r;
+  const gy = getTerrainHeight(gx, gz);
 
-  dummy.position.set(x, y - 0.02, z);
-  dummy.rotation.set((Math.random() - 0.5) * 0.25, Math.random() * Math.PI, (Math.random() - 0.5) * 0.25);
-  const s = 0.7 + Math.random() * 0.9;
-  dummy.scale.set(s, s * (0.8 + Math.random() * 0.6), s);
+  dummy.position.set(gx, gy - 0.02, gz);
+  dummy.rotation.set(
+    (rng() - 0.5) * 0.28,
+    rng() * Math.PI,
+    (rng() - 0.5) * 0.28
+  );
+  const s = 0.65 + rng() * 0.95;
+  dummy.scale.set(s * 0.85, s * (0.85 + rng() * 0.65), s * 0.85);
   dummy.updateMatrix();
-  grass.setMatrixAt(i, dummy.matrix);
+  grassInst.setMatrixAt(i, dummy.matrix);
 
-  color.setHSL(0.245 + (Math.random() - 0.5) * 0.04, 0.65, 0.32 + Math.random() * 0.16);
-  grass.setColorAt(i, color);
+  c.setHSL(0.245 + (rng() - 0.5) * 0.045, 0.62 + rng() * 0.2, 0.3 + rng() * 0.18);
+  grassInst.setColorAt(i, c);
 }
-grass.instanceMatrix.needsUpdate = true;
-if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
-scene.add(grass);
-
-// Nubes
-const clouds = [];
-const puffGeo = new THREE.SphereGeometry(1.4, 16, 14);
-const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.92 });
-
-for (let i = 0; i < 10; i++) {
-  const cloud = new THREE.Group();
-  for (let j = 0; j < 6; j++) {
-    const puff = new THREE.Mesh(puffGeo, cloudMat);
-    puff.position.set((j - 2.5) * 1.1, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.4);
-    puff.scale.set(1.3, 0.8, 1.1);
-    cloud.add(puff);
-  }
-  const angle = (i / 10) * Math.PI * 2;
-  const radius = 34 + Math.random() * 14;
-  cloud.position.set(Math.cos(angle) * radius, 15 + Math.random() * 5, Math.sin(angle) * radius);
-  cloud.userData = { angle, radius, speed: 0.015 + Math.random() * 0.015 };
-  scene.add(cloud);
-  clouds.push(cloud);
-}
+grassInst.instanceMatrix.needsUpdate = true;
+if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
+scene.add(grassInst);
 
 // Girasol
-const sunflower = new THREE.Group();
-scene.add(sunflower);
+const sunflowerRoot = new THREE.Group();
+scene.add(sunflowerRoot);
 
 const stemCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(0, 0, 0),
-  new THREE.Vector3(0.06, 0.9, 0.03),
-  new THREE.Vector3(-0.05, 1.8, -0.02),
-  new THREE.Vector3(0.03, 2.7, 0.01),
+  new THREE.Vector3(0.08, 0.9, 0.04),
+  new THREE.Vector3(-0.06, 1.8, -0.03),
+  new THREE.Vector3(0.04, 2.7, 0.02),
 ]);
-const stemGeo = new THREE.TubeGeometry(stemCurve, 36, 0.11, 16, false);
-const stemMat = new THREE.MeshStandardMaterial({ color: 0x3b751e, roughness: 0.65 });
-const stem = new THREE.Mesh(stemGeo, stemMat);
-stem.castShadow = true;
-sunflower.add(stem);
+const stemGeo = new THREE.TubeGeometry(stemCurve, 48, 0.115, 20, false);
+const stemMat = new THREE.MeshStandardMaterial({ color: 0x3d781f, roughness: 0.65 });
+const stemMesh = new THREE.Mesh(stemGeo, stemMat);
+stemMesh.castShadow = true;
+stemMesh.receiveShadow = true;
+sunflowerRoot.add(stemMesh);
 
-function createPetalShape(len = 0.95, wid = 0.24) {
+function createLeafGeometry(length = 1.4, maxWidth = 0.75) {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
-  shape.bezierCurveTo(wid, len * 0.25, wid * 1.1, len * 0.65, 0, len);
-  shape.bezierCurveTo(-wid * 1.1, len * 0.65, -wid, len * 0.25, 0, 0);
-  const geo = new THREE.ShapeGeometry(shape, 12);
+  shape.bezierCurveTo(maxWidth * 0.65, length * 0.22, maxWidth * 0.85, length * 0.65, 0, length);
+  shape.bezierCurveTo(-maxWidth * 0.85, length * 0.65, -maxWidth * 0.65, length * 0.22, 0, 0);
+
+  const geo = new THREE.ShapeGeometry(shape, 24);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
     const y = pos.getY(i);
-    pos.setZ(i, -Math.pow(y / len, 1.6) * 0.18);
+    const ny = THREE.MathUtils.clamp(y / length, 0, 1);
+    const nx = x / (maxWidth || 1);
+    const droop = -Math.pow(ny, 1.75) * 0.4;
+    const midrib = Math.abs(nx) * 0.045 * Math.sin(ny * Math.PI);
+    pos.setZ(i, droop + midrib);
   }
   geo.computeVertexNormals();
   return geo;
 }
 
-const leafGeo = createPetalShape(1.35, 0.72);
-const leafMat = new THREE.MeshStandardMaterial({ color: 0x326919, roughness: 0.6, side: THREE.DoubleSide });
-[[0.7, 0.5, 0.6], [1.2, 2.8, 0.65], [1.7, 5.0, 0.7]].forEach(([y, ang, pitch]) => {
+const leafGeo = createLeafGeometry(1.42, 0.76);
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x326919, roughness: 0.58, side: THREE.DoubleSide });
+[
+  { y: 0.68, angle: 0.5, scale: 1.02, pitch: 0.56 },
+  { y: 1.15, angle: 2.8, scale: 0.96, pitch: 0.62 },
+  { y: 1.62, angle: 5.1, scale: 0.85, pitch: 0.68 },
+].forEach((cfg) => {
   const pivot = new THREE.Group();
-  pivot.position.y = y;
-  pivot.rotation.y = ang;
+  pivot.position.set(0, cfg.y, 0);
+  pivot.rotation.y = cfg.angle;
   const leaf = new THREE.Mesh(leafGeo, leafMat);
-  leaf.rotation.x = Math.PI / 2 - pitch;
+  leaf.rotation.x = Math.PI / 2 - cfg.pitch;
+  leaf.scale.setScalar(cfg.scale);
   leaf.castShadow = true;
   pivot.add(leaf);
-  sunflower.add(pivot);
+  sunflowerRoot.add(pivot);
 });
 
-const head = new THREE.Group();
-head.position.copy(stemCurve.getPointAt(1));
-head.rotation.x = 0.25;
-sunflower.add(head);
+const flowerHead = new THREE.Group();
+flowerHead.position.copy(stemCurve.getPointAt(1));
+flowerHead.rotation.x = 0.22;
+sunflowerRoot.add(flowerHead);
 
-const centerGeo = new THREE.CylinderGeometry(0.9, 0.95, 0.16, 28);
+const centerGeo = new THREE.CylinderGeometry(0.92, 0.96, 0.16, 32);
 const centerMat = new THREE.MeshStandardMaterial({ color: 0x3b2312, roughness: 0.8 });
 const center = new THREE.Mesh(centerGeo, centerMat);
 center.castShadow = true;
 center.receiveShadow = true;
-head.add(center);
+flowerHead.add(center);
 
-const petalGeo = createPetalShape(0.95, 0.23);
-const petalMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.45, side: THREE.DoubleSide });
-const petals = 40;
-for (let i = 0; i < petals; i++) {
+const petalGeo = createLeafGeometry(0.95, 0.24);
+const petalMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.48, side: THREE.DoubleSide });
+for (let i = 0; i < 42; i++) {
   const pivot = new THREE.Group();
-  pivot.rotation.y = (i / petals) * Math.PI * 2;
+  pivot.rotation.y = (i / 42) * Math.PI * 2;
   const petal = new THREE.Mesh(petalGeo, petalMat);
-  petal.position.set(0, 0.04, 0.86);
+  petal.position.set(0, 0.03, 0.86);
   petal.rotation.x = Math.PI * 0.42;
   petal.castShadow = true;
   pivot.add(petal);
-  head.add(pivot);
+  flowerHead.add(pivot);
 }
 
-// Menú y controles simples
-const dotsBtn = document.getElementById('dots-btn');
-const menuPanel = document.getElementById('menu-panel');
-const rotInput = document.getElementById('rot-speed');
-const oscInput = document.getElementById('osc-speed');
-const rotVal = document.getElementById('rot-val');
-const oscVal = document.getElementById('osc-val');
-const timeSelect = document.getElementById('time-day');
+// Menú y controles
+const menuToggle = document.getElementById('menu-toggle');
+const menuClose = document.getElementById('menu-close');
+const settingsHud = document.getElementById('settings-hud');
+const spinSpeedInput = document.getElementById('spin-speed');
+const spinSpeedVal = document.getElementById('spin-speed-val');
+const swayAmountInput = document.getElementById('sway-amount');
+const swayVal = document.getElementById('sway-val');
+const timeOfDaySelect = document.getElementById('time-of-day');
 
-dotsBtn.addEventListener('click', (e) => {
+menuToggle.addEventListener('click', (e) => {
   e.stopPropagation();
-  menuPanel.classList.toggle('hidden');
+  settingsHud.classList.toggle('hidden');
 });
 
+menuClose.addEventListener('click', () => settingsHud.classList.add('hidden'));
+
 document.addEventListener('click', (e) => {
-  if (!menuPanel.classList.contains('hidden') && !menuPanel.contains(e.target)) {
-    menuPanel.classList.add('hidden');
+  if (!settingsHud.classList.contains('hidden') && !settingsHud.contains(e.target) && !menuToggle.contains(e.target)) {
+    settingsHud.classList.add('hidden');
   }
 });
 
-let rotSpeed = parseFloat(rotInput.value);
-let oscSpeed = parseFloat(oscInput.value);
+let rotSpeed = parseFloat(spinSpeedInput.value);
+let oscSpeed = parseFloat(swayAmountInput.value);
 
-rotInput.addEventListener('input', () => {
-  rotSpeed = parseFloat(rotInput.value);
-  rotVal.textContent = rotSpeed.toFixed(1);
+spinSpeedInput.addEventListener('input', () => {
+  rotSpeed = parseFloat(spinSpeedInput.value);
+  spinSpeedVal.textContent = rotSpeed.toFixed(1);
 });
 
-oscInput.addEventListener('input', () => {
-  oscSpeed = parseFloat(oscInput.value);
-  oscVal.textContent = oscSpeed.toFixed(1);
+swayAmountInput.addEventListener('input', () => {
+  oscSpeed = parseFloat(swayAmountInput.value);
+  swayVal.textContent = oscSpeed.toFixed(1);
 });
 
-const times = {
-  day:    { bg: 0x7ec0ee, fog: 0x9bd0f2, sun: 0xfff6d6, sunInt: 2.3, hemi: 1.15, cloud: 0xffffff },
-  sunset: { bg: 0xf28c5b, fog: 0xf5a678, sun: 0xff9d42, sunInt: 2.5, hemi: 0.9,  cloud: 0xffc8a8 },
-  night:  { bg: 0x0e182e, fog: 0x15223d, sun: 0x8fb0ff, sunInt: 0.8, hemi: 0.5,  cloud: 0x334770 },
+const dayPresets = {
+  day:    { sky: 0x7ec0ee, fog: 0x9bd0f2, sun: 0xfff7dc, sunInt: 2.5, hemi: 1.15, cloud: 0xffffff },
+  sunset: { sky: 0xf48c5b, fog: 0xf7a974, sun: 0xff9e44, sunInt: 2.8, hemi: 0.95, cloud: 0xffc7a3 },
+  night:  { sky: 0x0b1326, fog: 0x111d38, sun: 0x9bb8ff, sunInt: 0.85, hemi: 0.55, cloud: 0x2c3e66 },
 };
 
-function setTimeOfDay(key) {
-  const t = times[key] || times.day;
-  scene.background = new THREE.Color(t.bg);
-  scene.fog.color.setHex(t.fog);
-  sunLight.color.setHex(t.sun);
-  sunLight.intensity = t.sunInt;
-  hemiLight.intensity = t.hemi;
-  cloudMat.color.setHex(t.cloud);
+function applyTimeOfDay(mode) {
+  const p = dayPresets[mode] || dayPresets.day;
+  skyColor.setHex(p.sky);
+  fogColor.setHex(p.fog);
+  scene.background = skyColor;
+  if (scene.fog) scene.fog.color.copy(fogColor);
+  sunLight.color.setHex(p.sun);
+  sunLight.intensity = p.sunInt;
+  hemiLight.intensity = p.hemi;
+  cloudMat.color.setHex(p.cloud);
 }
 
-timeSelect.addEventListener('change', () => setTimeOfDay(timeSelect.value));
-setTimeOfDay(timeSelect.value);
+timeOfDaySelect.addEventListener('change', () => applyTimeOfDay(timeOfDaySelect.value));
+applyTimeOfDay(timeOfDaySelect.value);
 
-// Animación
 let elapsed = 0;
-let last = performance.now();
+let lastTime = performance.now();
 
 function animate(now) {
-  const dt = Math.min((now - last) / 1000, 0.05);
-  last = now;
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
   elapsed += dt;
 
-  sunflower.rotation.y += rotSpeed * dt;
-  sunflower.rotation.z = Math.sin(elapsed * oscSpeed * 1.8) * 0.1;
+  sunflowerRoot.rotation.y += rotSpeed * dt;
+  sunflowerRoot.rotation.z = Math.sin(elapsed * oscSpeed * 1.6) * 0.1;
 
-  for (const cl of clouds) {
-    cl.userData.angle += cl.userData.speed * dt;
+  for (let i = 0; i < clouds.length; i++) {
+    const cl = clouds[i];
+    cl.userData.angle += cl.userData.speed * 0.015 * dt;
     cl.position.x = Math.cos(cl.userData.angle) * cl.userData.radius;
     cl.position.z = Math.sin(cl.userData.angle) * cl.userData.radius;
+    cl.lookAt(0, cl.position.y, 0);
   }
 
   controls.update();
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
 }
+
 requestAnimationFrame(animate);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 });
+  
