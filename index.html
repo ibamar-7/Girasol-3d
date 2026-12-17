@@ -17,16 +17,32 @@
 <body>
   <div id="canvas-container"></div>
 
-  <!-- Botón flotante de 3 puntos -->
   <button id="menu-toggle" class="menu-btn" aria-label="Abrir ajustes" title="Ajustes">
     <span></span><span></span><span></span>
   </button>
 
-  <!-- Panel oculto / desplegable -->
   <aside id="settings-hud" class="hud hidden" aria-label="Controles del girasol 3D">
     <div class="hud-header">
       <h2>Ajustes</h2>
       <button id="menu-close" class="close-btn" aria-label="Cerrar">&times;</button>
+    </div>
+
+    <div class="control-group">
+      <label for="time-of-day">Momento del día</label>
+      <select id="time-of-day">
+        <option value="day" selected>Día soleado</option>
+        <option value="sunset">Atardecer dorado</option>
+        <option value="night">Noche estrellada</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label>Música: La Medalla</label>
+      <div class="music-row">
+        <button id="toggle-music" type="button">Reproducir</button>
+        <input id="music-volume" type="range" min="0" max="1" step="0.05" value="0.5" aria-label="Volumen" />
+      </div>
+      <p id="music-status" class="status-msg">Sube <code>la-medalla.mp3</code> al repo para escucharla.</p>
     </div>
 
     <div class="control-group">
@@ -48,9 +64,13 @@
       <button id="toggle-spin" type="button">Pausar giro</button>
       <button id="reset-camera" type="button">Centrar vista</button>
     </div>
-    
-    <p class="hint">Arrastra para rotar · Pellizca/Rueda para zoom · Clic derecho para mover</p>
+
+    <p class="hint">Arrastra para rotar · Pellizca/Rueda para zoom · Dos dedos para mover</p>
   </aside>
+
+  <audio id="bg-music" loop preload="none">
+    <source src="la-medalla.mp3" type="audio/mpeg" />
+  </audio>
 
   <script type="module" src="main.js"></script>
 </body>
