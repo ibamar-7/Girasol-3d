@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Girasol 3D Interactivo — Three.js</title>
+  <title>Girasol 3D en el Prado — Three.js</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -17,12 +17,20 @@
 <body>
   <div id="canvas-container"></div>
 
-  <aside class="hud" aria-label="Controles del girasol 3D">
-    <h1>Girasol 3D</h1>
-    <p class="subtitle">Arrastra para rotar · Rueda para zoom · Clic derecho para mover</p>
+  <!-- Botón flotante de 3 puntos -->
+  <button id="menu-toggle" class="menu-btn" aria-label="Abrir ajustes" title="Ajustes">
+    <span></span><span></span><span></span>
+  </button>
+
+  <!-- Panel oculto / desplegable -->
+  <aside id="settings-hud" class="hud hidden" aria-label="Controles del girasol 3D">
+    <div class="hud-header">
+      <h2>Ajustes</h2>
+      <button id="menu-close" class="close-btn" aria-label="Cerrar">&times;</button>
+    </div>
 
     <div class="control-group">
-      <label for="spin-speed">Velocidad de giro sobre su eje: <span id="spin-speed-val">0.8</span></label>
+      <label for="spin-speed">Velocidad de giro: <span id="spin-speed-val">0.8</span></label>
       <input id="spin-speed" type="range" min="-3" max="3" step="0.1" value="0.8" />
     </div>
 
@@ -32,7 +40,7 @@
     </div>
 
     <div class="control-group">
-      <label for="head-tilt">Inclinación de la flor: <span id="tilt-val">0.22</span> rad</label>
+      <label for="head-tilt">Inclinación flor: <span id="tilt-val">0.22</span> rad</label>
       <input id="head-tilt" type="range" min="-0.5" max="0.7" step="0.02" value="0.22" />
     </div>
 
@@ -40,6 +48,8 @@
       <button id="toggle-spin" type="button">Pausar giro</button>
       <button id="reset-camera" type="button">Centrar vista</button>
     </div>
+    
+    <p class="hint">Arrastra para rotar · Pellizca/Rueda para zoom · Clic derecho para mover</p>
   </aside>
 
   <script type="module" src="main.js"></script>
