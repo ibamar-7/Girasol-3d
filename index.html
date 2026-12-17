@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Girasol 3D en el Prado — Three.js</title>
+  <title>Girasol 3D</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -15,62 +15,32 @@
   </script>
 </head>
 <body>
-  <div id="canvas-container"></div>
+  <div id="scene-container"></div>
 
-  <button id="menu-toggle" class="menu-btn" aria-label="Abrir ajustes" title="Ajustes">
-    <span></span><span></span><span></span>
-  </button>
+  <div class="menu-box">
+    <button id="dots-btn" class="dots-btn" type="button" aria-label="Abrir menú">&#8942;</button>
 
-  <aside id="settings-hud" class="hud hidden" aria-label="Controles del girasol 3D">
-    <div class="hud-header">
-      <h2>Ajustes</h2>
-      <button id="menu-close" class="close-btn" aria-label="Cerrar">&times;</button>
+    <div id="menu-panel" class="menu-panel hidden">
+      <label class="field">
+        <span>Velocidad de rotación: <strong id="rot-val">0.8</strong></span>
+        <input id="rot-speed" type="range" min="0" max="4" step="0.1" value="0.8" />
+      </label>
+
+      <label class="field">
+        <span>Velocidad de oscilación: <strong id="osc-val">1.0</strong></span>
+        <input id="osc-speed" type="range" min="0" max="4" step="0.1" value="1.0" />
+      </label>
+
+      <label class="field">
+        <span>Momento del día</span>
+        <select id="time-day">
+          <option value="day" selected>Día</option>
+          <option value="sunset">Atardecer</option>
+          <option value="night">Noche</option>
+        </select>
+      </label>
     </div>
-
-    <div class="control-group">
-      <label for="time-of-day">Momento del día</label>
-      <select id="time-of-day">
-        <option value="day" selected>Día soleado</option>
-        <option value="sunset">Atardecer dorado</option>
-        <option value="night">Noche estrellada</option>
-      </select>
-    </div>
-
-    <div class="control-group">
-      <label>Música: La Medalla</label>
-      <div class="music-row">
-        <button id="toggle-music" type="button">Reproducir</button>
-        <input id="music-volume" type="range" min="0" max="1" step="0.05" value="0.5" aria-label="Volumen" />
-      </div>
-      <p id="music-status" class="status-msg">Sube <code>la-medalla.mp3</code> al repo para escucharla.</p>
-    </div>
-
-    <div class="control-group">
-      <label for="spin-speed">Velocidad de giro: <span id="spin-speed-val">0.8</span></label>
-      <input id="spin-speed" type="range" min="-3" max="3" step="0.1" value="0.8" />
-    </div>
-
-    <div class="control-group">
-      <label for="sway-amount">Brisa / oscilación: <span id="sway-val">0.12</span></label>
-      <input id="sway-amount" type="range" min="0" max="0.4" step="0.02" value="0.12" />
-    </div>
-
-    <div class="control-group">
-      <label for="head-tilt">Inclinación flor: <span id="tilt-val">0.22</span> rad</label>
-      <input id="head-tilt" type="range" min="-0.5" max="0.7" step="0.02" value="0.22" />
-    </div>
-
-    <div class="actions">
-      <button id="toggle-spin" type="button">Pausar giro</button>
-      <button id="reset-camera" type="button">Centrar vista</button>
-    </div>
-
-    <p class="hint">Arrastra para rotar · Pellizca/Rueda para zoom · Dos dedos para mover</p>
-  </aside>
-
-  <audio id="bg-music" loop preload="none">
-    <source src="la-medalla.mp3" type="audio/mpeg" />
-  </audio>
+  </div>
 
   <script type="module" src="main.js"></script>
 </body>
