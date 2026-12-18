@@ -359,21 +359,123 @@ function createRoundedPetalGeometry(length = 1.0, maxWidth = 0.32, arch = 0.16) 
     const x = pos.getX(i);
     const y = pos.getY(i);
     const ny = THREE.MathUtils.clamp(y / length, 0, 1);
+const flowerHead = new THREE.Group();
+flowerHead.position.copy(stemCurve.getPointAt(1));
+flowerHead.rotation.x = 0.22;
+sunflowerRoot.add(flowerHead);
+
+// Receptáculo / cáliz verde bajo el capítulo
+const calyxGeo = new THREE.SphereGeometry(0.94, 32, 16, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45);
+calyxGeo.scale(1.0, 0.28, 1.0);
+const calyxMat = new THREE.MeshStandardMaterial({ color: 0x264b16, roughness: 0.78 });
+const calyx = new THREE.Mesh(calyxGeo, calyxMat);
+calyx.position.y = -0.01;
+calyx.castShadow = true;
+calyx.receiveShadow = true;
+flowerHead.add(calyx);
+
+// Disco central oscuro con textura de semillas
+function createSeedTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#1b1109';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const seedRng = mulberry32(9911);
+  for (let i = 0; i < 2000; i++) {
+    const r = Math.sqrt(seedRng()) * 252;
+    const a = seedRng() * Math.PI * 2;
+    const x = 256 + Math.cos(a) * r;
+    const y = 256 + Math.sin(a) * r;
+    ctx.fillStyle = seedRng() > 0.5 ? '#352414' : '#110a05';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 3.0, 2.0, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const seedTex = createSeedTexture();
+const centerGeo = new THREE.CylinderGeometry(0.86, 0.9, 0.14, 40);
+const centerMat = new THREE.MeshStandardMaterial({
+  map: seedTex,
+  bumpMap: seedTex,
+  bumpScale: 0.05,
+  roughness: 0.92,
+});
+const center = new THREE.Mesh(centerGeo, centerMat);
+center.position.y = 0.03;
+center.castShadow = true;
+center.receiveShadow = true;
+flowerHead.add(center);
+
+// Semillas en espiral de Fibonacci (tonos oscuros como en la referencia 2)
+const seedCount = 520;
+const seedGeo = new THREE.SphereGeometry(0.032, 7, 5);
+seedGeo.scale(1.0, 0.55, 1.3);
+const seedMat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.02 });
+const seedInst = new THREE.InstancedMesh(seedGeo, seedMat, seedCount);
+seedInst.castShadow = true;
+seedInst.receiveShadow = true;
+
+const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+const maxSeedRadius = 0.8;
+for (let i = 0; i < seedCount; i++) {
+  const t = i / seedCount;
+  const radius = Math.sqrt(t) * maxSeedRadius;
+  const angle = i * goldenAngle;
+  const domeY = 0.095 + (1 - t * t) * 0.035;
+
+  dummy.position.set(Math.cos(angle) * radius, domeY, Math.sin(angle) * radius);
+  dummy.rotation.set(0.25 * t, -angle, 0);
+  const s = 0.72 + (1 - t * 0.3) * 0.38;
+  dummy.scale.setScalar(s);
+  dummy.updateMatrix();
+  seedInst.setMatrixAt(i, dummy.matrix);
+
+  // Café oliva/oscuro en el centro y un toque más claro en el borde
+  const hue = 0.11 + t * 0.02;
+  const sat = 0.35 + t * 0.25;
+  const light = 0.11 + Math.pow(t, 2.2) * 0.16;
+  c.setHSL(hue, sat, light);
+  seedInst.setColorAt(i, c);
+}
+seedInst.instanceMatrix.needsUpdate = true;
+if (seedInst.instanceColor) seedInst.instanceColor.needsUpdate = true;
+flowerHead.add(seedInst);
+
+// Pétalo lanceolado (punta definida, sin forma redonda de dona)
+function createLancePetalGeometry(length = 1.05, maxWidth = 0.22, arch = 0.12) {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.bezierCurveTo(maxWidth * 0.95, length * 0.25, maxWidth * 0.72, length * 0.72, 0, length);
+  shape.bezierCurveTo(-maxWidth * 0.72, length * 0.72, -maxWidth * 0.95, length * 0.25, 0, 0);
+
+  const geo = new THREE.ShapeGeometry(shape, 16);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const ny = THREE.MathUtils.clamp(y / length, 0, 1);
     const nx = x / (maxWidth || 1);
-    const cup = (1 - nx * nx) * 0.045 * Math.sin(ny * Math.PI);
-    const lift = Math.pow(ny, 1.4) * arch;
+    const cup = (1 - nx * nx) * 0.03 * Math.sin(ny * Math.PI);
+    const lift = Math.pow(ny, 1.35) * arch;
     pos.setZ(i, lift + cup);
   }
   geo.computeVertexNormals();
   return geo;
 }
 
-function addPetalRing({ count, length, width, arch, radius, y, tilt, colorHex, jitterAngle = 0, phaseOffset = 0 }) {
-  const geo = createRoundedPetalGeometry(length, width, arch);
+function addPetalLayer({ count, length, width, arch, radius, y, tilt, colorHex, jitterAngle = 0, phaseOffset = 0 }) {
+  const geo = createLancePetalGeometry(length, width, arch);
   const mat = new THREE.MeshStandardMaterial({
     color: colorHex,
-    roughness: 0.48,
-    metalness: 0.02,
+    roughness: 0.52,
+    metalness: 0.01,
     side: THREE.DoubleSide,
   });
   const inst = new THREE.InstancedMesh(geo, mat, count);
@@ -381,22 +483,20 @@ function addPetalRing({ count, length, width, arch, radius, y, tilt, colorHex, j
   inst.receiveShadow = true;
 
   for (let i = 0; i < count; i++) {
-    const baseAngle = (i / count) * Math.PI * 2 + phaseOffset;
-    const angle = baseAngle + (rng() - 0.5) * jitterAngle;
-    const r = radius + (rng() - 0.5) * 0.03;
+    const angle = (i / count) * Math.PI * 2 + phaseOffset + (rng() - 0.5) * jitterAngle;
+    const r = radius + (rng() - 0.5) * 0.02;
 
-    dummy.position.set(Math.cos(angle) * r, y + (rng() - 0.5) * 0.015, Math.sin(angle) * r);
-    // Orientar el pétalo hacia afuera desde el centro
+    dummy.position.set(Math.cos(angle) * r, y + (rng() - 0.5) * 0.012, Math.sin(angle) * r);
     dummy.rotation.set(0, -angle + Math.PI / 2, 0);
-    dummy.rotateX(Math.PI * 0.5 - tilt + (rng() - 0.5) * 0.08);
+    dummy.rotateX(Math.PI * 0.5 - tilt + (rng() - 0.5) * 0.09);
 
-    const sc = 0.9 + rng() * 0.22;
+    const sc = 0.88 + rng() * 0.26;
     dummy.scale.set(sc, sc, sc);
     dummy.updateMatrix();
     inst.setMatrixAt(i, dummy.matrix);
 
     c.setHex(colorHex);
-    c.offsetHSL((rng() - 0.5) * 0.015, (rng() - 0.5) * 0.08, (rng() - 0.5) * 0.08);
+    c.offsetHSL((rng() - 0.5) * 0.01, (rng() - 0.5) * 0.05, (rng() - 0.5) * 0.06);
     inst.setColorAt(i, c);
   }
   inst.instanceMatrix.needsUpdate = true;
@@ -404,48 +504,47 @@ function addPetalRing({ count, length, width, arch, radius, y, tilt, colorHex, j
   flowerHead.add(inst);
 }
 
-// Corona interna oscura (brácteas/florecillas del borde del disco)
-addPetalRing({
-  count: 42,
-  length: 0.28,
-  width: 0.11,
-  arch: 0.08,
-  radius: 0.78,
-  y: 0.085,
-  tilt: 0.98,
-  colorHex: 0x2b1d0e,
-  jitterAngle: 0.04,
-  phaseOffset: 0.02,
+// 1) Corona interior verde oscuro (similar a la referencia 2)
+addPetalLayer({
+  count: 36,
+  length: 0.26,
+  width: 0.09,
+  arch: 0.05,
+  radius: 0.77,
+  y: 0.08,
+  tilt: 0.82,
+  colorHex: 0x263b14,
+  jitterAngle: 0.03,
 });
 
-// Fila media de pétalos cálidos
-addPetalRing({
-  count: 38,
-  length: 0.74,
-  width: 0.25,
+// 2) Capa principal amarilla (unificada, sin anillo naranja)
+addPetalLayer({
+  count: 42,
+  length: 1.08,
+  width: 0.23,
   arch: 0.14,
   radius: 0.82,
-  y: 0.055,
-  tilt: 0.42,
-  colorHex: 0xf59f00,
+  y: 0.05,
+  tilt: 0.34,
+  colorHex: 0xe6c84b,
   jitterAngle: 0.05,
-  phaseOffset: Math.PI / 38,
-});
-
-// Fila exterior amplia y luminosa
-addPetalRing({
-  count: 44,
-  length: 1.04,
-  width: 0.31,
-  arch: 0.18,
-  radius: 0.86,
-  y: 0.025,
-  tilt: 0.22,
-  colorHex: 0xffd43b,
-  jitterAngle: 0.045,
   phaseOffset: 0,
 });
 
+// 3) Segunda capa amarilla ligeramente desfasada y más corta para volumen
+addPetalLayer({
+  count: 42,
+  length: 0.92,
+  width: 0.21,
+  arch: 0.1,
+  radius: 0.84,
+  y: 0.025,
+  tilt: 0.22,
+  colorHex: 0xd9b93b,
+  jitterAngle: 0.06,
+  phaseOffset: Math.PI / 42,
+});
+       
 // Menú y controles
 const menuToggle = document.getElementById('menu-toggle');
 const menuClose = document.getElementById('menu-close');
