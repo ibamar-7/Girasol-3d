@@ -72,7 +72,7 @@ sunLight.shadow.camera.bottom = -d;
 sunLight.shadow.bias = -0.0004;
 scene.add(sunLight);
 
-// Estrellas (noche intensa, atardecer leves)
+// Estrellas
 const starCount = 1600;
 const starPositions = new Float32Array(starCount * 3);
 const starPhases = new Float32Array(starCount);
@@ -97,6 +97,35 @@ const starsMat = new THREE.PointsMaterial({
 });
 const stars = new THREE.Points(starsGeo, starsMat);
 scene.add(stars);
+
+// Luciérnagas (solo visibles de noche)
+const fireflyCount = 120;
+const fireflyPos = new Float32Array(fireflyCount * 3);
+const fireflyBase = new Float32Array(fireflyCount * 3);
+const fireflyPhase = new Float32Array(fireflyCount);
+for (let i = 0; i < fireflyCount; i++) {
+  const radius = 1.2 + rng() * 10.5;
+  const angle = rng() * Math.PI * 2;
+  const x = Math.cos(angle) * radius;
+  const y = 0.55 + rng() * 3.8;
+  const z = Math.sin(angle) * radius;
+  fireflyBase[i * 3] = fireflyPos[i * 3] = x;
+  fireflyBase[i * 3 + 1] = fireflyPos[i * 3 + 1] = y;
+  fireflyBase[i * 3 + 2] = fireflyPos[i * 3 + 2] = z;
+  fireflyPhase[i] = rng() * Math.PI * 2;
+}
+const fireflyGeo = new THREE.BufferGeometry();
+fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPos, 3));
+const fireflyMat = new THREE.PointsMaterial({
+  color: 0xffe066,
+  size: 0.14,
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+});
+const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
+scene.add(fireflies);
 
 // Nubes
 const skyGroup = new THREE.Group();
@@ -265,7 +294,6 @@ flowerHead.position.copy(stemCurve.getPointAt(1));
 flowerHead.rotation.x = 0.22;
 sunflowerRoot.add(flowerHead);
 
-// Receptáculo / cáliz verde bajo el capítulo
 const calyxGeo = new THREE.SphereGeometry(0.94, 32, 16, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45);
 calyxGeo.scale(1.0, 0.28, 1.0);
 const calyxMat = new THREE.MeshStandardMaterial({ color: 0x264b16, roughness: 0.78 });
@@ -275,7 +303,6 @@ calyx.castShadow = true;
 calyx.receiveShadow = true;
 flowerHead.add(calyx);
 
-// Disco central oscuro con textura de semillas
 function createSeedTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -314,7 +341,6 @@ center.castShadow = true;
 center.receiveShadow = true;
 flowerHead.add(center);
 
-// Semillas en espiral de Fibonacci
 const seedCount = 520;
 const seedGeo = new THREE.SphereGeometry(0.032, 7, 5);
 seedGeo.scale(1.0, 0.55, 1.3);
@@ -348,7 +374,6 @@ seedInst.instanceMatrix.needsUpdate = true;
 if (seedInst.instanceColor) seedInst.instanceColor.needsUpdate = true;
 flowerHead.add(seedInst);
 
-// Pétalo lanceolado
 function createLancePetalGeometry(length = 1.05, maxWidth = 0.22, arch = 0.12) {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
@@ -404,7 +429,6 @@ function addPetalLayer({ count, length, width, arch, radius, y, tilt, colorHex, 
   flowerHead.add(inst);
 }
 
-// 1) Corona interior verde oscuro
 addPetalLayer({
   count: 36,
   length: 0.26,
@@ -417,7 +441,6 @@ addPetalLayer({
   jitterAngle: 0.03,
 });
 
-// 2) Capa principal amarilla
 addPetalLayer({
   count: 42,
   length: 1.08,
@@ -431,7 +454,6 @@ addPetalLayer({
   phaseOffset: 0,
 });
 
-// 3) Segunda capa amarilla ligeramente desfasada
 addPetalLayer({
   count: 42,
   length: 0.92,
@@ -481,65 +503,107 @@ swayAmountInput.addEventListener('input', () => {
   swayVal.textContent = oscSpeed.toFixed(1);
 });
 
+// Sobre con corazoncito coreano
+const envelopeBtn = document.getElementById('envelope-btn');
+const envelopeModal = document.getElementById('envelope-modal');
+const envelopeCard = document.getElementById('envelope-card');
+const envelopeClose = document.getElementById('envelope-close');
+
+function openEnvelope() {
+  envelopeModal.classList.remove('hidden');
+  envelopeCard.classList.remove('open');
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => envelopeCard.classList.add('open'));
+  });
+}
+
+function closeEnvelope() {
+  envelopeCard.classList.remove('open');
+  envelopeModal.classList.add('hidden');
+}
+
+envelopeBtn.addEventListener('click', openEnvelope);
+envelopeClose.addEventListener('click', closeEnvelope);
+envelopeModal.addEventListener('click', (e) => {
+  if (e.target === envelopeModal) closeEnvelope();
+});
+
 const dayPresets = {
-  day:    { sky: 0x7ec0ee, fog: 0x9bd0f2, sun: 0xfff7dc, sunInt: 2.5,  hemi: 1.15, cloud: 0xffffff, stars: 0.0  },
-  sunset: { sky: 0xf48c5b, fog: 0xf7a974, sun: 0xff9e44, sunInt: 2.8,  hemi: 0.95, cloud: 0xffc7a3, stars: 0.28 },
-  night:  { sky: 0x0b1326, fog: 0x111d38, sun: 0x9bb8ff, sunInt: 0.85, hemi: 0.55, cloud: 0x2c3e66, stars: 0.95 },
+  day:    { sky: 0x7ec0ee, fog: 0x9bd0f2, sun: 0xfff7dc, sunInt: 2.5,  hemi: 1.15, cloud: 0xffffff, stars: 0.0,  fireflies: 0.0 },
+  sunset: { sky: 0xf48c5b, fog: 0xf7a974, sun: 0xff9e44, sunInt: 2.8,  hemi: 0.95, cloud: 0xffc7a3, stars: 0.28, fireflies: 0.15 },
+  night:  { sky: 0x0b1326, fog: 0x111d38, sun: 0x8fb3ff, sunInt: 0.45, hemi: 0.42, cloud: 0x263554, stars: 0.95, fireflies: 0.95 },
 };
 
-let targetStarOpacity = 0;
+const targetSky = new THREE.Color(dayPresets.day.sky);
+const targetFog = new THREE.Color(dayPresets.day.fog);
+const targetSun = new THREE.Color(dayPresets.day.sun);
+const targetCloud = new THREE.Color(dayPresets.day.cloud);
+let targetSunInt = dayPresets.day.sunInt;
+let targetHemi = dayPresets.day.hemi;
+let targetStars = dayPresets.day.stars;
+let targetFireflies = dayPresets.day.fireflies;
 
-function applyTimeOfDay(mode) {
-  const p = dayPresets[mode] || dayPresets.day;
-  skyColor.setHex(p.sky);
-  fogColor.setHex(p.fog);
-  scene.background = skyColor;
-  if (scene.fog) scene.fog.color.copy(fogColor);
-  sunLight.color.setHex(p.sun);
-  sunLight.intensity = p.sunInt;
-  hemiLight.intensity = p.hemi;
-  cloudMat.color.setHex(p.cloud);
-  targetStarOpacity = p.stars;
+function applyTimePreset(key) {
+  const p = dayPresets[key] || dayPresets.day;
+  targetSky.setHex(p.sky);
+  targetFog.setHex(p.fog);
+  targetSun.setHex(p.sun);
+  targetCloud.setHex(p.cloud);
+  targetSunInt = p.sunInt;
+  targetHemi = p.hemi;
+  targetStars = p.stars;
+  targetFireflies = p.fireflies;
 }
 
-timeOfDaySelect.addEventListener('change', () => applyTimeOfDay(timeOfDaySelect.value));
-applyTimeOfDay(timeOfDaySelect.value);
-
-let elapsed = 0;
-let lastTime = performance.now();
-
-function animate(now) {
-  const dt = Math.min((now - lastTime) / 1000, 0.05);
-  lastTime = now;
-  elapsed += dt;
-
-  sunflowerRoot.rotation.y += rotSpeed * dt;
-  sunflowerRoot.rotation.z = Math.sin(elapsed * oscSpeed * 1.6) * 0.1;
-
-  const currentOpacity = THREE.MathUtils.lerp(starsMat.opacity, targetStarOpacity, Math.min(dt * 3, 1));
-  const twinkle = 0.85 + 0.15 * Math.sin(elapsed * 2.4);
-  starsMat.opacity = currentOpacity * twinkle;
-  stars.rotation.y = elapsed * 0.008;
-
-  for (let i = 0; i < clouds.length; i++) {
-    const cl = clouds[i];
-    cl.userData.angle += cl.userData.speed * 0.015 * dt;
-    cl.position.x = Math.cos(cl.userData.angle) * cl.userData.radius;
-    cl.position.z = Math.sin(cl.userData.angle) * cl.userData.radius;
-    cl.lookAt(0, cl.position.y, 0);
-  }
-
-  controls.update();
-  renderer.render(scene, camera);
-  requestAnimationFrame(animate);
-}
-
-requestAnimationFrame(animate);
+timeOfDaySelect.addEventListener('change', () => applyTimePreset(timeOfDaySelect.value));
+applyTimePreset(timeOfDaySelect.value);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 });
-    
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+
+  // Transición suave del momento del día
+  skyColor.lerp(targetSky, delta * 2.5);
+  fogColor.lerp(targetFog, delta * 2.5);
+  scene.fog.color.copy(fogColor);
+  sunLight.color.lerp(targetSun, delta * 2.5);
+  cloudMat.color.lerp(targetCloud, delta * 2.5);
+  sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, targetSunInt, delta * 2.5);
+  hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, targetHemi, delta * 2.5);
+  starsMat.opacity = THREE.MathUtils.lerp(starsMat.opacity, targetStars, delta * 2.5);
+
+  const currentFirefliesTarget = THREE.MathUtils.lerp(fireflyMat.opacity, targetFireflies, delta * 2.5);
+  fireflyMat.opacity = currentFirefliesTarget * (0.55 + 0.45 * Math.sin(elapsed * 2.6));
+
+  // Movimiento de nubes
+  for (const cloud of clouds) {
+    cloud.userData.angle += delta * cloud.userData.speed * 0.05;
+    cloud.position.x = Math.cos(cloud.userData.angle) * cloud.userData.radius;
+    cloud.position.z = Math.sin(cloud.userData.angle) * cloud.userData.radius;
+  }
+
+  // Movimiento de luciérnagas
+  const ffAttr = fireflyGeo.attributes.position;
+  for (let i = 0; i < fireflyCount; i++) {
+    const p = fireflyPhase[i];
+    ffAttr.setXYZ(
+      i,
+      fireflyBase[i * 3] + Math.sin(elapsed * 0.7 + p) * 0.35,
+      fireflyBase[i * 3 + 1] + Math.cos(elapsed * 1.1 + p) * 0.25,
+      fireflyBase[i * 3 + 2] + Math.sin(elapsed * 0.6 + p * 1.3) * 0.35
+    );
+  }
+  ffAttr.needsUpdate = true;
+
+  // Rotación y oscilación del girasol
+  flowerHead.rota
