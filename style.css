@@ -67,7 +67,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
+  z-index: 105;
   transition: background 0.2s, transform 0.15s;
 }
 
@@ -270,4 +270,4 @@ select {
     width: auto;
     top: 74px;
   }
-}
+  }
