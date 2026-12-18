@@ -20,13 +20,13 @@ const scene = new THREE.Scene();
 const skyColor = new THREE.Color(0x7ec0ee);
 const fogColor = new THREE.Color(0x9bd0f2);
 scene.background = skyColor;
-scene.fog = new THREE.FogExp2(0x9bd0f2, 0.013);
+scene.fog = new THREE.FogExp2(0x9bd0f2, 0.011);
 
 const camera = new THREE.PerspectiveCamera(
   45,
   window.innerWidth / window.innerHeight,
   0.1,
-  180
+  220
 );
 const defaultCamPos = new THREE.Vector3(0, 3.1, 7.6);
 const defaultTarget = new THREE.Vector3(0, 1.9, 0);
@@ -50,7 +50,7 @@ controls.panSpeed = 0.85;
 controls.rotateSpeed = 0.8;
 controls.zoomSpeed = 1.0;
 controls.minDistance = 1.8;
-controls.maxDistance = 26;
+controls.maxDistance = 30;
 controls.maxPolarAngle = Math.PI * 0.51;
 controls.update();
 
@@ -63,14 +63,40 @@ sunLight.position.set(11, 16, 10);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 42;
-const d = 8;
+sunLight.shadow.camera.far = 48;
+const d = 10;
 sunLight.shadow.camera.left = -d;
 sunLight.shadow.camera.right = d;
 sunLight.shadow.camera.top = d;
 sunLight.shadow.camera.bottom = -d;
 sunLight.shadow.bias = -0.0004;
 scene.add(sunLight);
+
+// Estrellas (noche intensa, atardecer leves)
+const starCount = 1600;
+const starPositions = new Float32Array(starCount * 3);
+const starPhases = new Float32Array(starCount);
+for (let i = 0; i < starCount; i++) {
+  const theta = rng() * Math.PI * 2;
+  const phi = Math.acos(0.08 + rng() * 0.92); // Solo hemisferio superior
+  const radius = 85 + rng() * 35;
+  starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+  starPositions[i * 3 + 1] = radius * Math.cos(phi);
+  starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+  starPhases[i] = rng() * Math.PI * 2;
+}
+const starsGeo = new THREE.BufferGeometry();
+starsGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+const starsMat = new THREE.PointsMaterial({
+  color: 0xf4f7ff,
+  size: 0.72,
+  transparent: true,
+  opacity: 0,
+  depthWrite: false,
+  fog: false,
+});
+const stars = new THREE.Points(starsGeo, starsMat);
+scene.add(stars);
 
 // Nubes
 const skyGroup = new THREE.Group();
@@ -83,7 +109,7 @@ const cloudMat = new THREE.MeshStandardMaterial({
   roughness: 0.96,
   metalness: 0.0,
   transparent: true,
-  opacity: 0.92,
+  opacity: 0.88,
 });
 
 for (let i = 0; i < 14; i++) {
@@ -104,7 +130,7 @@ for (let i = 0; i < 14; i++) {
   }
 
   const angle = (i / 14) * Math.PI * 2 + rng() * 0.25;
-  const radius = 36 + rng() * 18;
+  const radius = 38 + rng() * 20;
   cloud.position.set(
     Math.cos(angle) * radius,
     14.5 + rng() * 6.5,
@@ -116,8 +142,8 @@ for (let i = 0; i < 14; i++) {
   clouds.push(cloud);
 }
 
-// Prado y pasto
-const groundGeo = new THREE.PlaneGeometry(70, 70, 72, 72);
+// Prado y pasto ampliado
+const groundGeo = new THREE.PlaneGeometry(110, 110, 96, 96);
 const posAttr = groundGeo.attributes.position;
 function getTerrainHeight(x, z) {
   return Math.sin(x * 0.09) * Math.cos(z * 0.09) * 0.4 + Math.sin(x * 0.025) * 0.65;
@@ -139,9 +165,9 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const grassCount = 9500;
-const grassBladeGeo = new THREE.ConeGeometry(0.015, 0.34, 3);
-grassBladeGeo.translate(0, 0.17, 0);
+const grassCount = 26000;
+const grassBladeGeo = new THREE.ConeGeometry(0.017, 0.38, 3);
+grassBladeGeo.translate(0, 0.19, 0);
 const grassMat = new THREE.MeshStandardMaterial({
   roughness: 0.78,
   metalness: 0.01,
@@ -153,7 +179,7 @@ const dummy = new THREE.Object3D();
 const c = new THREE.Color();
 
 for (let i = 0; i < grassCount; i++) {
-  const r = 0.65 + Math.pow(rng(), 0.75) * 16.5;
+  const r = 0.55 + Math.pow(rng(), 0.85) * 33.5;
   const theta = rng() * Math.PI * 2;
   const gx = Math.cos(theta) * r;
   const gz = Math.sin(theta) * r;
@@ -161,16 +187,17 @@ for (let i = 0; i < grassCount; i++) {
 
   dummy.position.set(gx, gy - 0.02, gz);
   dummy.rotation.set(
-    (rng() - 0.5) * 0.28,
+    (rng() - 0.5) * 0.3,
     rng() * Math.PI,
-    (rng() - 0.5) * 0.28
+    (rng() - 0.5) * 0.3
   );
-  const s = 0.65 + rng() * 0.95;
+  const distFactor = THREE.MathUtils.lerp(0.95, 1.45, THREE.MathUtils.clamp(r / 34, 0, 1));
+  const s = (0.65 + rng() * 0.95) * distFactor;
   dummy.scale.set(s * 0.85, s * (0.85 + rng() * 0.65), s * 0.85);
   dummy.updateMatrix();
   grassInst.setMatrixAt(i, dummy.matrix);
 
-  c.setHSL(0.245 + (rng() - 0.5) * 0.045, 0.62 + rng() * 0.2, 0.3 + rng() * 0.18);
+  c.setHSL(0.245 + (rng() - 0.5) * 0.05, 0.62 + rng() * 0.2, 0.28 + rng() * 0.19);
   grassInst.setColorAt(i, c);
 }
 grassInst.instanceMatrix.needsUpdate = true;
@@ -238,21 +265,99 @@ flowerHead.position.copy(stemCurve.getPointAt(1));
 flowerHead.rotation.x = 0.22;
 sunflowerRoot.add(flowerHead);
 
-const centerGeo = new THREE.CylinderGeometry(0.92, 0.96, 0.16, 32);
-const centerMat = new THREE.MeshStandardMaterial({ color: 0x3b2312, roughness: 0.8 });
+// Textura procedural de semillas para el disco central
+function createSeedTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#2b170b';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const seedRng = mulberry32(9911);
+  for (let i = 0; i < 1800; i++) {
+    const r = Math.sqrt(seedRng()) * 250;
+    const a = seedRng() * Math.PI * 2;
+    const x = 256 + Math.cos(a) * r;
+    const y = 256 + Math.sin(a) * r;
+    ctx.fillStyle = seedRng() > 0.45 ? '#4c2c16' : '#1b0d06';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 3.2, 2.1, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const seedTex = createSeedTexture();
+const centerGeo = new THREE.CylinderGeometry(0.92, 0.96, 0.17, 40);
+const centerMat = new THREE.MeshStandardMaterial({
+  map: seedTex,
+  bumpMap: seedTex,
+  bumpScale: 0.04,
+  roughness: 0.85,
+});
 const center = new THREE.Mesh(centerGeo, centerMat);
 center.castShadow = true;
 center.receiveShadow = true;
 flowerHead.add(center);
 
-const petalGeo = createLeafGeometry(0.95, 0.24);
-const petalMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.48, side: THREE.DoubleSide });
-for (let i = 0; i < 42; i++) {
+// Semillas en espiral de Fibonacci (Phyllotaxis)
+const seedCount = 420;
+const seedGeo = new THREE.SphereGeometry(0.036, 8, 6);
+seedGeo.scale(1.0, 0.65, 1.35);
+const seedMat = new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0.05 });
+const seedInst = new THREE.InstancedMesh(seedGeo, seedMat, seedCount);
+seedInst.castShadow = true;
+seedInst.receiveShadow = true;
+
+const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+const maxSeedRadius = 0.84;
+for (let i = 0; i < seedCount; i++) {
+  const t = i / seedCount;
+  const radius = Math.sqrt(t) * maxSeedRadius;
+  const angle = i * goldenAngle;
+  const domeY = 0.088 + (1 - t * t) * 0.055;
+
+  dummy.position.set(Math.cos(angle) * radius, domeY, Math.sin(angle) * radius);
+  dummy.rotation.set(0.35 * t, -angle, 0);
+  const s = 0.75 + (1 - t * 0.35) * 0.45;
+  dummy.scale.setScalar(s);
+  dummy.updateMatrix();
+  seedInst.setMatrixAt(i, dummy.matrix);
+
+  c.setHSL(0.07 + t * 0.03, 0.52, 0.16 + (1 - t) * 0.12);
+  seedInst.setColorAt(i, c);
+}
+seedInst.instanceMatrix.needsUpdate = true;
+if (seedInst.instanceColor) seedInst.instanceColor.needsUpdate = true;
+flowerHead.add(seedInst);
+
+// Doble fila de pétalos
+const outerPetalGeo = createLeafGeometry(1.02, 0.25);
+const outerPetalMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.46, side: THREE.DoubleSide });
+for (let i = 0; i < 44; i++) {
   const pivot = new THREE.Group();
-  pivot.rotation.y = (i / 42) * Math.PI * 2;
-  const petal = new THREE.Mesh(petalGeo, petalMat);
-  petal.position.set(0, 0.03, 0.86);
-  petal.rotation.x = Math.PI * 0.42;
+  pivot.rotation.y = (i / 44) * Math.PI * 2;
+  const petal = new THREE.Mesh(outerPetalGeo, outerPetalMat);
+  petal.position.set(0, 0.025, 0.85);
+  petal.rotation.x = Math.PI * 0.44;
+  petal.scale.set(1, 1, 0.85 + (i % 3) * 0.08);
+  petal.castShadow = true;
+  pivot.add(petal);
+  flowerHead.add(pivot);
+}
+
+const innerPetalGeo = createLeafGeometry(0.76, 0.21);
+const innerPetalMat = new THREE.MeshStandardMaterial({ color: 0xf59f00, roughness: 0.5, side: THREE.DoubleSide });
+const innerOffset = Math.PI / 36;
+for (let i = 0; i < 36; i++) {
+  const pivot = new THREE.Group();
+  pivot.rotation.y = (i / 36) * Math.PI * 2 + innerOffset;
+  const petal = new THREE.Mesh(innerPetalGeo, innerPetalMat);
+  petal.position.set(0, 0.075, 0.76);
+  petal.rotation.x = Math.PI * 0.34;
   petal.castShadow = true;
   pivot.add(petal);
   flowerHead.add(pivot);
@@ -295,10 +400,12 @@ swayAmountInput.addEventListener('input', () => {
 });
 
 const dayPresets = {
-  day:    { sky: 0x7ec0ee, fog: 0x9bd0f2, sun: 0xfff7dc, sunInt: 2.5, hemi: 1.15, cloud: 0xffffff },
-  sunset: { sky: 0xf48c5b, fog: 0xf7a974, sun: 0xff9e44, sunInt: 2.8, hemi: 0.95, cloud: 0xffc7a3 },
-  night:  { sky: 0x0b1326, fog: 0x111d38, sun: 0x9bb8ff, sunInt: 0.85, hemi: 0.55, cloud: 0x2c3e66 },
+  day:    { sky: 0x7ec0ee, fog: 0x9bd0f2, sun: 0xfff7dc, sunInt: 2.5,  hemi: 1.15, cloud: 0xffffff, stars: 0.0  },
+  sunset: { sky: 0xf48c5b, fog: 0xf7a974, sun: 0xff9e44, sunInt: 2.8,  hemi: 0.95, cloud: 0xffc7a3, stars: 0.28 },
+  night:  { sky: 0x0b1326, fog: 0x111d38, sun: 0x9bb8ff, sunInt: 0.85, hemi: 0.55, cloud: 0x2c3e66, stars: 0.95 },
 };
+
+let targetStarOpacity = 0;
 
 function applyTimeOfDay(mode) {
   const p = dayPresets[mode] || dayPresets.day;
@@ -310,6 +417,7 @@ function applyTimeOfDay(mode) {
   sunLight.intensity = p.sunInt;
   hemiLight.intensity = p.hemi;
   cloudMat.color.setHex(p.cloud);
+  targetStarOpacity = p.stars;
 }
 
 timeOfDaySelect.addEventListener('change', () => applyTimeOfDay(timeOfDaySelect.value));
@@ -325,6 +433,12 @@ function animate(now) {
 
   sunflowerRoot.rotation.y += rotSpeed * dt;
   sunflowerRoot.rotation.z = Math.sin(elapsed * oscSpeed * 1.6) * 0.1;
+
+  // Transición suave de estrellas + ligero parpadeo
+  const currentOpacity = THREE.MathUtils.lerp(starsMat.opacity, targetStarOpacity, Math.min(dt * 3, 1));
+  const twinkle = 0.85 + 0.15 * Math.sin(elapsed * 2.4);
+  starsMat.opacity = currentOpacity * twinkle;
+  stars.rotation.y = elapsed * 0.008;
 
   for (let i = 0; i < clouds.length; i++) {
     const cl = clouds[i];
