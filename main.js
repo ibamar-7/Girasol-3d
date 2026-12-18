@@ -98,16 +98,32 @@ const starsMat = new THREE.PointsMaterial({
 const stars = new THREE.Points(starsGeo, starsMat);
 scene.add(stars);
 
-// Luciérnagas (solo visibles de noche)
-const fireflyCount = 120;
+// Luciérnagas con halo suave (solo visibles de noche)
+function createFireflyTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255, 245, 160, 1)');
+  grad.addColorStop(0.35, 'rgba(255, 214, 70, 0.85)');
+  grad.addColorStop(1, 'rgba(255, 214, 70, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const fireflyCount = 160;
 const fireflyPos = new Float32Array(fireflyCount * 3);
 const fireflyBase = new Float32Array(fireflyCount * 3);
 const fireflyPhase = new Float32Array(fireflyCount);
 for (let i = 0; i < fireflyCount; i++) {
-  const radius = 1.2 + rng() * 10.5;
+  const radius = 0.9 + rng() * 8.5;
   const angle = rng() * Math.PI * 2;
   const x = Math.cos(angle) * radius;
-  const y = 0.55 + rng() * 3.8;
+  const y = 0.7 + rng() * 3.6;
   const z = Math.sin(angle) * radius;
   fireflyBase[i * 3] = fireflyPos[i * 3] = x;
   fireflyBase[i * 3 + 1] = fireflyPos[i * 3 + 1] = y;
@@ -117,14 +133,17 @@ for (let i = 0; i < fireflyCount; i++) {
 const fireflyGeo = new THREE.BufferGeometry();
 fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPos, 3));
 const fireflyMat = new THREE.PointsMaterial({
-  color: 0xffe066,
-  size: 0.14,
+  map: createFireflyTexture(),
+  color: 0xffe680,
+  size: 0.45,
   transparent: true,
   opacity: 0,
   depthWrite: false,
+  fog: false,
   blending: THREE.AdditiveBlending,
 });
 const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
+fireflies.renderOrder = 5;
 scene.add(fireflies);
 
 // Nubes
@@ -509,24 +528,27 @@ const envelopeModal = document.getElementById('envelope-modal');
 const envelopeCard = document.getElementById('envelope-card');
 const envelopeClose = document.getElementById('envelope-close');
 
-function openEnvelope() {
-  envelopeModal.classList.remove('hidden');
-  envelopeCard.classList.remove('open');
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => envelopeCard.classList.add('open'));
+if (envelopeBtn && envelopeModal && envelopeCard) {
+  const openEnvelope = (e) => {
+    e?.stopPropagation();
+    envelopeModal.classList.remove('hidden');
+    envelopeCard.classList.remove('open');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => envelopeCard.classList.add('open'));
+    });
+  };
+
+  const closeEnvelope = () => {
+    envelopeCard.classList.remove('open');
+    envelopeModal.classList.add('hidden');
+  };
+
+  envelopeBtn.addEventListener('click', openEnvelope);
+  envelopeClose?.addEventListener('click', closeEnvelope);
+  envelopeModal.addEventListener('click', (e) => {
+    if (e.target === envelopeModal) closeEnvelope();
   });
 }
-
-function closeEnvelope() {
-  envelopeCard.classList.remove('open');
-  envelopeModal.classList.add('hidden');
-}
-
-envelopeBtn.addEventListener('click', openEnvelope);
-envelopeClose.addEventListener('click', closeEnvelope);
-envelopeModal.addEventListener('click', (e) => {
-  if (e.target === envelopeModal) closeEnvelope();
-});
 
 const dayPresets = {
   day:    { sky: 0x7ec0ee, fog: 0x9bd0f2, sun: 0xfff7dc, sunInt: 2.5,  hemi: 1.15, cloud: 0xffffff, stars: 0.0,  fireflies: 0.0 },
@@ -582,8 +604,11 @@ function animate() {
   hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, targetHemi, delta * 2.5);
   starsMat.opacity = THREE.MathUtils.lerp(starsMat.opacity, targetStars, delta * 2.5);
 
-  const currentFirefliesTarget = THREE.MathUtils.lerp(fireflyMat.opacity, targetFireflies, delta * 2.5);
-  fireflyMat.opacity = currentFirefliesTarget * (0.55 + 0.45 * Math.sin(elapsed * 2.6));
+  const fireflyBaseOpacity = THREE.MathUtils.lerp(fireflyMat.opacity, targetFireflies, delta * 2.5);
+  fireflyMat.opacity = Math.max(
+    fireflyBaseOpacity * (0.72 + 0.28 * Math.sin(elapsed * 2.6)),
+    targetFireflies > 0.5 ? 0.35 : 0
+  );
 
   // Movimiento de nubes
   for (const cloud of clouds) {
@@ -606,4 +631,12 @@ function animate() {
   ffAttr.needsUpdate = true;
 
   // Rotación y oscilación del girasol
-  flowerHead.rota
+  flowerHead.rotation.y += delta * rotSpeed * 0.45;
+  sunflowerRoot.rotation.z = Math.sin(elapsed * 1.4 * oscSpeed) * 0.045 * Math.min(oscSpeed, 2);
+  sunflowerRoot.rotation.x = Math.cos(elapsed * 1.05 * oscSpeed) * 0.025 * Math.min(oscSpeed, 2);
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+animate();
