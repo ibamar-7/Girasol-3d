@@ -17,16 +17,16 @@
 <body>
   <div id="canvas-container"></div>
 
-  <button id="menu-toggle" class="menu-btn" aria-label="Abrir ajustes" title="Ajustes">
+  <button id="menu-toggle" class="menu-btn" type="button" aria-label="Abrir ajustes" title="Ajustes">
     <span></span><span></span><span></span>
   </button>
 
-  <button id="envelope-btn" class="envelope-btn" aria-label="Abrir sobre" title="Abrir sobre">✉️</button>
+  <button id="envelope-btn" class="envelope-btn" type="button" aria-label="Abrir sobre" title="Abrir sobre">✉️</button>
 
   <aside id="settings-hud" class="hud hidden" aria-label="Controles del girasol 3D">
     <div class="hud-header">
       <h2>Ajustes</h2>
-      <button id="menu-close" class="close-btn" aria-label="Cerrar">&times;</button>
+      <button id="menu-close" class="close-btn" type="button" aria-label="Cerrar">&times;</button>
     </div>
 
     <div class="control-group">
@@ -51,7 +51,7 @@
 
   <div id="envelope-modal" class="envelope-modal hidden" role="dialog" aria-label="Sobre">
     <div id="envelope-card" class="envelope-card">
-      <button id="envelope-close" class="close-btn envelope-close" aria-label="Cerrar">&times;</button>
+      <button id="envelope-close" class="close-btn envelope-close" type="button" aria-label="Cerrar">&times;</button>
 
       <div class="envelope-stage">
         <div class="envelope-flap"></div>
